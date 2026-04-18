@@ -1,0 +1,22 @@
+# CI/CD Health Scorecard — configuration
+# Copy this file and adjust to match your environment.
+# Credentials are loaded from environment variables (see .env.example).
+
+jenkins:
+  enabled: false
+  url: "http://jenkins.example.com"
+  username: "admin"          # or set JENKINS_USER env var
+  pipelines:
+    - "deploy-production"
+    - "release-pipeline"
+
+github_actions:
+  enabled: false
+  repos:
+    - owner: "your-org"
+      repo: "your-repo"
+      branch: "main"
+
+report:
+  output_dir: "reports"
+  period_days: 30

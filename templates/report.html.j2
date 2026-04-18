@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CI/CD Health Scorecard</title>
+  <script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #11111b;
+      color: #cdd6f4;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      padding: 24px;
+    }
+
+    a { color: #89b4fa; text-decoration: none; }
+
+    /* ---- Header ---- */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #313244;
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    .header h1 { font-size: 1.5rem; font-weight: 700; color: #cba6f7; }
+    .header .meta { font-size: 0.8rem; color: #6c7086; text-align: right; }
+
+    /* ---- Overall badge ---- */
+    .overall {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 12px 20px;
+      margin-bottom: 24px;
+    }
+    .overall .label { font-size: 0.85rem; color: #6c7086; }
+    .overall .value { font-size: 1.4rem; font-weight: 700; }
+
+    /* ---- Metric cards ---- */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .card {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .card .card-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #6c7086;
+      margin-bottom: 6px;
+    }
+    .card .card-value {
+      font-size: 1.6rem;
+      font-weight: 700;
+      line-height: 1.2;
+      margin-bottom: 4px;
+    }
+    .card .card-level {
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+    .card .card-bench {
+      font-size: 0.72rem;
+      color: #6c7086;
+    }
+
+    /* ---- Charts ---- */
+    .charts {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .chart-box {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 8px;
+      overflow: hidden;
+    }
+
+    /* ---- Pipeline list ---- */
+    .pipelines {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+    .pipelines h2 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; color: #6c7086; margin-bottom: 10px; }
+    .pipelines ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+    .pipelines li {
+      background: #181825;
+      border: 1px solid #313244;
+      border-radius: 4px;
+      padding: 3px 10px;
+      font-size: 0.8rem;
+      font-family: monospace;
+    }
+
+    /* ---- Footer ---- */
+    .footer { font-size: 0.75rem; color: #45475a; border-top: 1px solid #313244; padding-top: 12px; }
+
+    /* ---- DORA level colors ---- */
+    .Elite  { background: rgba(0,200,81,0.15);  color: #00C851; }
+    .High   { background: rgba(66,133,244,0.15); color: #4285F4; }
+    .Medium { background: rgba(255,187,51,0.15); color: #FFBB33; }
+    .Low    { background: rgba(255,68,68,0.15);  color: #FF4444; }
+
+    /* ---- Summary stats ---- */
+    .stats-row {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+    .stat {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 10px 16px;
+      flex: 1 1 120px;
+      text-align: center;
+    }
+    .stat .s-val { font-size: 1.4rem; font-weight: 700; color: #89b4fa; }
+    .stat .s-lbl { font-size: 0.72rem; color: #6c7086; text-transform: uppercase; letter-spacing: 0.06em; }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <div class="header">
+    <div>
+      <h1>CI/CD Health Scorecard</h1>
+      <div style="font-size:0.8rem;color:#6c7086;margin-top:4px;">
+        DORA Metrics — Last {{ metrics.period_days }} days
+      </div>
+    </div>
+    <div class="meta">Generated: {{ generated_at }}</div>
+  </div>
+
+  <!-- Overall level -->
+  <div class="overall">
+    <span class="label">Overall Performance</span>
+    <span class="value card-level {{ metrics.overall_level.value }}" style="font-size:1.2rem;padding:4px 14px;border-radius:6px;">
+      {{ metrics.overall_level.value }}
+    </span>
+  </div>
+
+  <!-- Summary stats row -->
+  <div class="stats-row">
+    <div class="stat">
+      <div class="s-val">{{ metrics.total_builds }}</div>
+      <div class="s-lbl">Total Builds</div>
+    </div>
+    <div class="stat">
+      <div class="s-val" style="color:#00C851;">{{ metrics.successful_builds }}</div>
+      <div class="s-lbl">Successful</div>
+    </div>
+    <div class="stat">
+      <div class="s-val" style="color:#FF4444;">{{ metrics.failed_builds }}</div>
+      <div class="s-lbl">Failed</div>
+    </div>
+    <div class="stat">
+      <div class="s-val">{{ metrics.period_days }}d</div>
+      <div class="s-lbl">Window</div>
+    </div>
+  </div>
+
+  <!-- DORA metric cards -->
+  <div class="cards">
+
+    <div class="card">
+      <div class="card-title">Deployment Frequency</div>
+      <div class="card-value">{{ "%.2f"|format(metrics.deployment_frequency_per_day) }}/day</div>
+      <span class="card-level {{ metrics.deployment_frequency_level.value }}">{{ metrics.deployment_frequency_level.value }}</span>
+      <div class="card-bench">Elite &ge;1/day &nbsp;|&nbsp; High &ge;1/week</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Lead Time (proxy)</div>
+      <div class="card-value">{{ "%.1f"|format(metrics.median_lead_time_hours) }} hrs</div>
+      <span class="card-level {{ metrics.lead_time_level.value }}">{{ metrics.lead_time_level.value }}</span>
+      <div class="card-bench">Elite &lt;1 hr &nbsp;|&nbsp; High &lt;1 day</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Change Failure Rate</div>
+      <div class="card-value">{{ "%.1f"|format(metrics.change_failure_rate * 100) }}%</div>
+      <span class="card-level {{ metrics.change_failure_rate_level.value }}">{{ metrics.change_failure_rate_level.value }}</span>
+      <div class="card-bench">Elite &le;5% &nbsp;|&nbsp; High &le;10%</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Mean Time to Recovery</div>
+      <div class="card-value">{{ "%.1f"|format(metrics.median_mttr_hours) }} hrs</div>
+      <span class="card-level {{ metrics.mttr_level.value }}">{{ metrics.mttr_level.value }}</span>
+      <div class="card-bench">Elite &lt;1 hr &nbsp;|&nbsp; High &lt;1 day</div>
+    </div>
+
+  </div>
+
+  <!-- Charts -->
+  {% if deployment_chart or failure_rate_chart or duration_chart %}
+  <div class="charts">
+    {% if deployment_chart %}
+    <div class="chart-box">{{ deployment_chart | safe }}</div>
+    {% endif %}
+    {% if failure_rate_chart %}
+    <div class="chart-box">{{ failure_rate_chart | safe }}</div>
+    {% endif %}
+    {% if duration_chart %}
+    <div class="chart-box">{{ duration_chart | safe }}</div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Pipelines analyzed -->
+  {% if report.pipelines_analyzed %}
+  <div class="pipelines">
+    <h2>Pipelines Analyzed</h2>
+    <ul>
+      {% for p in report.pipelines_analyzed %}
+      <li>{{ p }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <!-- Footer -->
+  <div class="footer">
+    <p>Lead Time shown is the median successful-build duration — a proxy for commit-to-production lead time.
+       True lead time requires tracking the originating commit timestamp through to deployment.</p>
+    <p style="margin-top:4px;">Thresholds based on the 2023 DORA State of DevOps Report.</p>
+  </div>
+
+</body>
+</html>
